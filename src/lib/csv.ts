@@ -148,6 +148,7 @@ export function exportResults(results: ItemResult[]) {
   const fields = [
     ...TEMPLATE_HEADERS,
     "sale price used",
+    "cost used $",
     "size tier",
     "billable wt (lb)",
     "fulfillment fee $",
@@ -178,6 +179,7 @@ export function exportResults(results: ItemResult[]) {
       it.quantity == null ? "" : it.quantity,
       it.fbaFeeOverride == null ? "" : r2(it.fbaFeeOverride),
       r2(res.salePrice),
+      r2(res.costUsed),
       res.sizeTier ?? "",
       r2(res.billableWeightLb),
       r2(res.fulfillmentFee),

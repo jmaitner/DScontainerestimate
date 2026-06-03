@@ -56,8 +56,10 @@ export const DEFAULT_SETTINGS: Settings = {
 /** A computed profitability result for one item. */
 export interface ItemResult {
   item: Item;
-  /** Sale price actually used (per the profitDriver setting). */
+  /** Sale price actually used (override if set, else per the profitDriver setting). */
   salePrice: number | null;
+  /** Cost actually used (override if set, else the uploaded cost). */
+  costUsed: number | null;
   /** Estimated (or overridden) FBA fulfillment fee. */
   fulfillmentFee: number | null;
   /** Whether the fulfillment fee came from a manual override rather than the estimator. */
@@ -98,24 +100,44 @@ export function hasDimensions(item: Item): boolean {
 }
 
 /**
- * Compute profitability for one item.
- * `freightOverride` (USD per unit) replaces the %-of-cost estimate when provided
- * — used after the container step computes real freight.
+ * Manual, session-only overrides for a single row. Any field left undefined
+ * falls back to the uploaded / auto-calculated value. These do not mutate the
+ * uploaded item — they're applied at calc time and reset on reload/new upload.
+ */
+export interface ComputeOverrides {
+  /** Override the sale price driving profit (and the FBA price band / referral). */
+  salePrice?: number | null;
+  /** Override the item cost (also re-drives tariff and the %-of-cost freight). */
+  cost?: number | null;
+  /** Override freight per unit (USD) — from the container step or a manual edit. */
+  freight?: number | null;
+}
+
+/**
+ * Compute profitability for one item. `overrides` lets the UI replace sale
+ * price, cost, and/or freight per row without changing the uploaded data.
  */
 export function computeItem(
   item: Item,
   settings: Settings,
-  freightOverride?: number | null,
+  overrides: ComputeOverrides = {},
 ): ItemResult {
   const issues: string[] = [];
 
-  const salePrice = settings.profitDriver === "msrp" ? item.msrp : item.currentRetail;
+  const salePrice =
+    overrides.salePrice != null
+      ? overrides.salePrice
+      : settings.profitDriver === "msrp"
+        ? item.msrp
+        : item.currentRetail;
   if (salePrice == null) {
     issues.push(
       `Missing ${settings.profitDriver === "msrp" ? "MSRP" : "current retail"} (the price driving profit)`,
     );
   }
-  if (item.cost == null) issues.push("Missing cost");
+
+  const cost = overrides.cost != null ? overrides.cost : item.cost;
+  if (cost == null) issues.push("Missing cost");
 
   // --- Amazon fees: fulfillment (estimated or overridden) + referral --------
   const hasDims = item.lengthIn != null && item.widthIn != null && item.heightIn != null;
@@ -155,13 +177,12 @@ export function computeItem(
   const totalAmazonFee =
     fulfillmentFee == null || referral == null ? null : fulfillmentFee + referral;
 
-  const cost = item.cost;
   const effectiveTariffPct = item.tariffPct ?? settings.globalTariffPct;
   const tariff = cost == null ? null : (effectiveTariffPct / 100) * cost;
 
   let freight: number | null;
-  if (freightOverride != null) {
-    freight = freightOverride;
+  if (overrides.freight != null) {
+    freight = overrides.freight;
   } else if (cost == null) {
     freight = null;
   } else {
@@ -186,6 +207,7 @@ export function computeItem(
   return {
     item,
     salePrice,
+    costUsed: cost,
     fulfillmentFee,
     fulfillmentOverridden,
     referral,

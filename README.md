@@ -56,6 +56,8 @@ roi %         = profit / landed cost
 
 Rows missing a required field (price, cost, or dimensions/weight for the FBA fee) are flagged amber and excluded from totals. Oversize items can't be auto-estimated — fill the `fba fee override` column for those. Results export to CSV (including size tier, billable weight, and the separated fulfillment/referral fees).
 
+**Editable cells:** Sale price, Cost, and Freight are editable directly in the results table — type to override the auto value (cost edits re-drive tariff and the %-of-cost freight), clear a cell to revert. Edits persist for the session and are captured in the export (`cost used $`, `sale price used`, `freight $`); a refresh, new upload, or the **Reset adjustments** button puts everything back to auto.
+
 ### 3. Container / freight estimate (optional)
 For rows that have dimensions + quantity, allocates real freight two ways:
 

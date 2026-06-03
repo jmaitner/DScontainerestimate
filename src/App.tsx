@@ -7,9 +7,13 @@ import {
   hasDimensions,
   type ContainerSettings,
   type FreightResult,
-  type Item,
   type Settings,
 } from "./lib/calc";
+
+/** Field a row can override manually. */
+export type EditField = "salePrice" | "cost" | "freight";
+/** Session-only per-row overrides, keyed by row index. */
+export type Edits = Record<number, Partial<Record<EditField, number>>>;
 import { parseCsv, downloadTemplate, exportResults, type ParseResult } from "./lib/csv";
 import { money, pct } from "./lib/format";
 import SettingsPanel from "./components/SettingsPanel";
@@ -21,42 +25,62 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [containerCfg, setContainerCfg] = useState<ContainerSettings>(DEFAULT_CONTAINER_SETTINGS);
   const [showContainer, setShowContainer] = useState(false);
-  // Per-unit freight overrides keyed by Item reference, set when the container
-  // step is applied. Cleared on a new upload or factor change.
-  const [freightByItem, setFreightByItem] = useState<Map<Item, number> | null>(null);
+  // Manual per-row overrides (sale price / cost / freight). Container freight is
+  // written here too. Reset on new upload or via "Reset adjustments".
+  const [edits, setEdits] = useState<Edits>({});
+  const [containerApplied, setContainerApplied] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const items = parse?.items ?? [];
 
   const results = useMemo(
-    () =>
-      items.map((item) =>
-        computeItem(item, settings, freightByItem?.get(item) ?? undefined),
-      ),
-    [items, settings, freightByItem],
+    () => items.map((item, i) => computeItem(item, settings, edits[i] ?? {})),
+    [items, settings, edits],
   );
   const totals = useMemo(() => summarize(results), [results]);
   const dimRows = items.filter(hasDimensions).length;
+  const hasEdits = Object.keys(edits).length > 0;
 
   function handleFile(file: File) {
     const reader = new FileReader();
     reader.onload = () => {
       setParse(parseCsv(String(reader.result)));
-      setFreightByItem(null);
+      setEdits({});
+      setContainerApplied(false);
       setShowContainer(false);
     };
     reader.readAsText(file);
   }
 
+  /** Set or clear one override field for a row. A null value reverts to the auto value. */
+  function setEdit(index: number, field: EditField, value: number | null) {
+    setEdits((prev) => {
+      const next = { ...prev };
+      const row = { ...next[index] };
+      if (value == null || Number.isNaN(value)) delete row[field];
+      else row[field] = value;
+      if (Object.keys(row).length === 0) delete next[index];
+      else next[index] = row;
+      return next;
+    });
+  }
+
   function applyFreight(result: FreightResult) {
-    const map = new Map<Item, number>();
-    for (const line of result.lines) map.set(line.item, line.freightPerUnit);
-    setFreightByItem(map);
+    setEdits((prev) => {
+      const next = { ...prev };
+      for (const line of result.lines) {
+        const i = items.indexOf(line.item);
+        if (i >= 0) next[i] = { ...next[i], freight: line.freightPerUnit };
+      }
+      return next;
+    });
+    setContainerApplied(true);
   }
 
   function reset() {
     setParse(null);
-    setFreightByItem(null);
+    setEdits({});
+    setContainerApplied(false);
     setShowContainer(false);
     if (fileInput.current) fileInput.current.value = "";
   }
@@ -116,7 +140,7 @@ export default function App() {
             />
           </div>
 
-          <ResultsTable results={results} freightIsActual={freightByItem != null} />
+          <ResultsTable results={results} edits={edits} onEdit={setEdit} />
 
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -125,6 +149,17 @@ export default function App() {
             >
               ↓ Export results CSV
             </button>
+            {hasEdits && (
+              <button
+                onClick={() => {
+                  setEdits({});
+                  setContainerApplied(false);
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:bg-slate-50"
+              >
+                ↺ Reset adjustments
+              </button>
+            )}
             {!showContainer && (
               <button
                 onClick={() => setShowContainer(true)}
@@ -143,7 +178,7 @@ export default function App() {
               cfg={containerCfg}
               onChange={setContainerCfg}
               onApply={applyFreight}
-              applied={freightByItem != null}
+              applied={containerApplied}
             />
           )}
         </div>
