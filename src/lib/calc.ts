@@ -17,9 +17,10 @@ export interface Item {
   /** Optional per-item referral %. When null, the global referral % is used. */
   referralPct: number | null;
   /**
-   * Optional manual fulfillment-fee override (USD). Used instead of the
-   * estimator when present — for oversize items or anything the estimator
-   * can't auto-classify. Blank for nearly every row.
+   * Optional ACTUAL FBA fulfillment fee (USD). The estimator is only a backup:
+   * when this is provided it is used as-is (override); when blank, the
+   * fulfillment fee is estimated from dimensions/weight/price. Also the way to
+   * cost oversize items, which the estimator can't auto-classify.
    */
   fbaFeeOverride: number | null;
   /** Optional per-item tariff %. When null, the global tariff % is used. */
@@ -143,7 +144,9 @@ export function computeItem(
       issues.push("Oversize — enter a fulfillment fee in the 'fba fee override' column");
     }
   } else {
-    issues.push("Missing dimensions/weight to estimate the FBA fulfillment fee");
+    issues.push(
+      "Add dimensions + weight to estimate the FBA fee, or enter the actual fee in 'fba fee override'",
+    );
   }
 
   const effectiveReferralPct = item.referralPct ?? settings.globalReferralPct;

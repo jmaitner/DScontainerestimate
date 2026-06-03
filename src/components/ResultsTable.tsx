@@ -62,11 +62,22 @@ export default function ResultsTable({ results, freightIsActual }: Props) {
               <td className="px-3 py-2 text-right">{money(r.salePrice)}</td>
               <td className="px-3 py-2 text-right">
                 {money(r.fulfillmentFee)}
-                {r.fulfillmentOverridden && (
-                  <span className="ml-1 text-[10px] text-slate-400" title="Manual override">
-                    (m)
-                  </span>
-                )}
+                {r.fulfillmentFee != null &&
+                  (r.fulfillmentOverridden ? (
+                    <span
+                      className="ml-1 rounded bg-emerald-100 px-1 text-[10px] font-medium text-emerald-700"
+                      title="Your actual FBA fee from the override column"
+                    >
+                      actual
+                    </span>
+                  ) : (
+                    <span
+                      className="ml-1 text-[10px] text-slate-400"
+                      title="Estimated from dimensions, weight & price"
+                    >
+                      est
+                    </span>
+                  ))}
               </td>
               <td className="px-3 py-2 text-right text-slate-500">{money(r.referral)}</td>
               <td className="px-3 py-2 text-right">{money(r.item.cost)}</td>

@@ -31,7 +31,7 @@ Download the CSV template (button in the app), fill it in, and upload it back. R
 | length / width / height (in) | **needed** to estimate the FBA fulfillment fee + for freight |
 | weight (lb) | **needed** to estimate the FBA fulfillment fee |
 | quantity | units in the shipment; used by the freight step |
-| fba fee override | optional; manual fulfillment fee for oversize/edge cases (blank = estimate) |
+| fba fee override | optional; your **actual** FBA fulfillment fee. Blank = use the estimate; a value overrides it. Also the way to cost oversize items (which can't be auto-estimated). |
 
 > The Amazon **FBA fee is now calculated**, not entered. Fulfillment is estimated
 > from dimensions + weight + price (2026 US **non-peak** rate card; see

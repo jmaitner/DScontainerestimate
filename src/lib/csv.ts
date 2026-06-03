@@ -135,7 +135,7 @@ export function downloadTemplate() {
     "4",
     "1.2",
     "500",
-    "", // fba fee override (blank = estimate; fill in only for oversize/manual)
+    "", // fba fee override — leave blank to use the estimate; enter your ACTUAL FBA fee to override
   ];
   const csv = Papa.unparse({ fields: [...TEMPLATE_HEADERS], data: [example] });
   triggerDownload("ds-calc-template.csv", csv);

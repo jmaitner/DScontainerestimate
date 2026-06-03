@@ -70,8 +70,10 @@ export default function App() {
             Upload your items, see profitability per item, then estimate container freight.
           </p>
           <p className="mt-0.5 text-xs text-slate-400">
-            FBA fees are estimated from dimensions, weight &amp; price using the 2026 US{" "}
-            <span className="font-medium">non-peak</span> rate card.
+            FBA fulfillment is estimated from dimensions, weight &amp; price (2026 US{" "}
+            <span className="font-medium">non-peak</span> rate card). Have the real number?
+            Put it in the <span className="font-medium">fba fee override</span> column — blank
+            uses the estimate, a value overrides it.
           </p>
         </div>
         <button
