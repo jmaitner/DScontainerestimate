@@ -26,26 +26,35 @@ Download the CSV template (button in the app), fill it in, and upload it back. R
 | msrp | one of the two price columns |
 | current retail | one of the two price columns |
 | cost | your FOB / landed-in cost |
-| fba cost | **manual** — already includes the 15% referral fee + fulfillment |
+| referral % | optional; overrides the global referral % (default 15%) for that row |
 | tariff % | optional; overrides the global tariff % for that row |
-| length / width / height (in) | optional; enables the freight step |
-| weight (lb) | optional |
+| length / width / height (in) | **needed** to estimate the FBA fulfillment fee + for freight |
+| weight (lb) | **needed** to estimate the FBA fulfillment fee |
 | quantity | units in the shipment; used by the freight step |
+| fba fee override | optional; manual fulfillment fee for oversize/edge cases (blank = estimate) |
+
+> The Amazon **FBA fee is now calculated**, not entered. Fulfillment is estimated
+> from dimensions + weight + price (2026 US **non-peak** rate card; see
+> [docs/FBA_FEE_LOGIC.md](docs/FBA_FEE_LOGIC.md)) and the referral is `referral % × sale price`.
+> Both are shown separately and summed into the profit calc.
 
 ### 2. Per-item profitability
 For each row:
 
 ```
-sale price   = MSRP or current retail   (toggle in Factors)
+sale price    = MSRP or current retail        (toggle in Factors)
+fulfillment   = FBA estimate from dims+weight+price  (or fba fee override)
+referral      = (row referral % or global %) × sale price
+amazon fees   = fulfillment + referral
 tariff        = (row tariff % or global %) × cost
-freight       = freight % × cost          (Phase-1 estimate, editable)
+freight       = freight % × cost               (Phase-1 estimate, editable)
 landed cost   = cost + tariff + freight
-profit/unit   = sale price − fba cost − landed cost
+profit/unit   = sale price − amazon fees − landed cost
 margin %      = profit / sale price
 roi %         = profit / landed cost
 ```
 
-Rows missing a required field (price, cost, or FBA cost) are flagged amber and excluded from totals. Results export to CSV.
+Rows missing a required field (price, cost, or dimensions/weight for the FBA fee) are flagged amber and excluded from totals. Oversize items can't be auto-estimated — fill the `fba fee override` column for those. Results export to CSV (including size tier, billable weight, and the separated fulfillment/referral fees).
 
 ### 3. Container / freight estimate (optional)
 For rows that have dimensions + quantity, allocates real freight two ways:
@@ -57,6 +66,7 @@ CBM per unit = L × W × H (inches) converted to cubic meters. Apply the result 
 
 ## Settings (the "factors")
 - **Profit driver** — MSRP vs current retail
+- **Global referral %** — Amazon category referral fee (default 15%, Toys & Games); per-row overridable
 - **Global tariff %** — default applied to any row without its own tariff %
 - **Freight % of cost** — the Phase-1 freight estimate (default 10%)
 - **Container size / capacity** — 20-ft (~28 CBM), 40-ft (~56), 40-ft HC (~58)

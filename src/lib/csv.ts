@@ -2,19 +2,22 @@ import Papa from "papaparse";
 import type { Item, ItemResult } from "./calc";
 
 // Canonical column headers used in the template and matched on upload.
+// Note: dimensions + weight are needed to estimate the FBA fulfillment fee.
+// "referral %" and "fba fee override" are optional (blank for most rows).
 export const TEMPLATE_HEADERS = [
   "item name",
   "asin/sku",
   "msrp",
   "current retail",
   "cost",
-  "fba cost",
+  "referral %",
   "tariff %",
   "length (in)",
   "width (in)",
   "height (in)",
   "weight (lb)",
   "quantity",
+  "fba fee override",
 ] as const;
 
 // Aliases let us accept slightly different header spellings on upload.
@@ -24,13 +27,19 @@ const HEADER_ALIASES: Record<string, string[]> = {
   msrp: ["msrp"],
   currentRetail: ["current retail", "retail", "current price", "sale price", "price"],
   cost: ["cost", "fob", "fob cost", "our cost", "unit cost"],
-  fbaCost: ["fba cost", "fba", "fba fee", "fba fees", "amazon fee"],
+  referralPct: ["referral %", "referral", "referral pct", "referral fee %"],
   tariffPct: ["tariff %", "tariff", "tariff pct", "duty", "duty %"],
   lengthIn: ["length (in)", "length", "length in", "l"],
   widthIn: ["width (in)", "width", "width in", "w"],
   heightIn: ["height (in)", "height", "height in", "h"],
   weightLb: ["weight (lb)", "weight", "weight lb", "lbs"],
   quantity: ["quantity", "qty", "units", "count"],
+  fbaFeeOverride: [
+    "fba fee override",
+    "fba override",
+    "fulfillment fee override",
+    "manual fba fee",
+  ],
 };
 
 function normalize(h: string): string {
@@ -84,7 +93,8 @@ export function parseCsv(text: string): ParseResult {
     msrp: num(get(row, "msrp")),
     currentRetail: num(get(row, "currentRetail")),
     cost: num(get(row, "cost")),
-    fbaCost: num(get(row, "fbaCost")),
+    referralPct: num(get(row, "referralPct")),
+    fbaFeeOverride: num(get(row, "fbaFeeOverride")),
     tariffPct: num(get(row, "tariffPct")),
     lengthIn: num(get(row, "lengthIn")),
     widthIn: num(get(row, "widthIn")),
@@ -118,13 +128,14 @@ export function downloadTemplate() {
     "29.99",
     "24.99",
     "8.50",
-    "7.20",
+    "", // referral % (blank = use global, default 15%)
     "", // tariff % (blank = use global)
     "10",
     "6",
     "4",
     "1.2",
     "500",
+    "", // fba fee override (blank = estimate; fill in only for oversize/manual)
   ];
   const csv = Papa.unparse({ fields: [...TEMPLATE_HEADERS], data: [example] });
   triggerDownload("ds-calc-template.csv", csv);
@@ -137,6 +148,11 @@ export function exportResults(results: ItemResult[]) {
   const fields = [
     ...TEMPLATE_HEADERS,
     "sale price used",
+    "size tier",
+    "billable wt (lb)",
+    "fulfillment fee $",
+    "referral fee $",
+    "total amazon fee $",
     "tariff $",
     "freight $",
     "landed cost $",
@@ -153,14 +169,20 @@ export function exportResults(results: ItemResult[]) {
       r2(it.msrp),
       r2(it.currentRetail),
       r2(it.cost),
-      r2(it.fbaCost),
+      it.referralPct == null ? "" : it.referralPct,
       it.tariffPct == null ? "" : it.tariffPct,
       r2(it.lengthIn),
       r2(it.widthIn),
       r2(it.heightIn),
       r2(it.weightLb),
       it.quantity == null ? "" : it.quantity,
+      it.fbaFeeOverride == null ? "" : r2(it.fbaFeeOverride),
       r2(res.salePrice),
+      res.sizeTier ?? "",
+      r2(res.billableWeightLb),
+      r2(res.fulfillmentFee),
+      r2(res.referral),
+      r2(res.totalAmazonFee),
       r2(res.tariff),
       r2(res.freight),
       r2(res.landedCost),

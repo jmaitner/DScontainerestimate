@@ -1,6 +1,13 @@
 import type { ItemResult } from "../lib/calc";
 import { money, pct } from "../lib/format";
 
+const TIER_LABEL: Record<string, string> = {
+  smallStandard: "Sm. standard",
+  largeStandard: "Lg. standard",
+  largeBulky: "Lg. bulky",
+  oversize: "Oversize",
+};
+
 interface Props {
   results: ItemResult[];
   /** When true, a freight column header notes that real (CBM) freight is in use. */
@@ -16,7 +23,8 @@ export default function ResultsTable({ results, freightIsActual }: Props) {
             <th className="px-3 py-2 font-semibold">Item</th>
             <th className="px-3 py-2 font-semibold">ASIN/SKU</th>
             <th className="px-3 py-2 text-right font-semibold">Sale price</th>
-            <th className="px-3 py-2 text-right font-semibold">FBA cost</th>
+            <th className="px-3 py-2 text-right font-semibold">Fulfillment</th>
+            <th className="px-3 py-2 text-right font-semibold">Referral</th>
             <th className="px-3 py-2 text-right font-semibold">Cost</th>
             <th className="px-3 py-2 text-right font-semibold">Tariff</th>
             <th className="px-3 py-2 text-right font-semibold">
@@ -33,6 +41,17 @@ export default function ResultsTable({ results, freightIsActual }: Props) {
             <tr key={i} className={r.complete ? "" : "bg-amber-50"}>
               <td className="px-3 py-2">
                 <div className="font-medium text-slate-800">{r.item.itemName || "—"}</div>
+                <div className="flex flex-wrap gap-x-2 text-[11px] text-slate-400">
+                  {r.sizeTier && <span>{TIER_LABEL[r.sizeTier]}</span>}
+                  {r.fulfillmentFee != null &&
+                    r.fbaNotes.some((n) => n.startsWith("Billed on dimensional")) && (
+                      <span
+                        title={r.fbaNotes.find((n) => n.startsWith("Billed on dimensional"))}
+                      >
+                        · dim-weight billed
+                      </span>
+                    )}
+                </div>
                 {!r.complete && (
                   <div className="text-[11px] text-amber-600" title={r.issues.join("; ")}>
                     {r.issues.join("; ")}
@@ -41,7 +60,15 @@ export default function ResultsTable({ results, freightIsActual }: Props) {
               </td>
               <td className="px-3 py-2 text-slate-500">{r.item.asinSku || "—"}</td>
               <td className="px-3 py-2 text-right">{money(r.salePrice)}</td>
-              <td className="px-3 py-2 text-right">{money(r.item.fbaCost)}</td>
+              <td className="px-3 py-2 text-right">
+                {money(r.fulfillmentFee)}
+                {r.fulfillmentOverridden && (
+                  <span className="ml-1 text-[10px] text-slate-400" title="Manual override">
+                    (m)
+                  </span>
+                )}
+              </td>
+              <td className="px-3 py-2 text-right text-slate-500">{money(r.referral)}</td>
               <td className="px-3 py-2 text-right">{money(r.item.cost)}</td>
               <td className="px-3 py-2 text-right text-slate-500">{money(r.tariff)}</td>
               <td className="px-3 py-2 text-right text-slate-500">{money(r.freight)}</td>

@@ -1,7 +1,11 @@
 // ---------------------------------------------------------------------------
 // DS Calc — core types and profitability math.
 // All money is USD. Dimensions are entered in inches, weight in pounds.
+// Amazon FBA fees (fulfillment + referral) are estimated from dimensions,
+// weight, and sale price via ./fbaFee (2026 US non-peak rate card).
 // ---------------------------------------------------------------------------
+
+import { estimateFbaFulfillmentFee, referralFee, type SizeTier } from "./fbaFee";
 
 /** One row as parsed from the uploaded CSV. Numeric fields are null when blank. */
 export interface Item {
@@ -10,8 +14,14 @@ export interface Item {
   msrp: number | null;
   currentRetail: number | null;
   cost: number | null;
-  /** Manual Amazon FBA cost — already includes the 15% referral fee + fulfillment. */
-  fbaCost: number | null;
+  /** Optional per-item referral %. When null, the global referral % is used. */
+  referralPct: number | null;
+  /**
+   * Optional manual fulfillment-fee override (USD). Used instead of the
+   * estimator when present — for oversize items or anything the estimator
+   * can't auto-classify. Blank for nearly every row.
+   */
+  fbaFeeOverride: number | null;
   /** Optional per-item tariff %. When null, the global tariff % is used. */
   tariffPct: number | null;
   lengthIn: number | null;
@@ -31,12 +41,15 @@ export interface Settings {
   globalTariffPct: number;
   /** Freight estimate as a % of cost (the simple Phase-1 default). */
   freightPctOfCost: number;
+  /** Global Amazon referral %, applied to sale price unless a row overrides it. */
+  globalReferralPct: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   profitDriver: "currentRetail",
   globalTariffPct: 0,
   freightPctOfCost: 10,
+  globalReferralPct: 15, // Toys & Games default; override per row/category as needed
 };
 
 /** A computed profitability result for one item. */
@@ -44,6 +57,20 @@ export interface ItemResult {
   item: Item;
   /** Sale price actually used (per the profitDriver setting). */
   salePrice: number | null;
+  /** Estimated (or overridden) FBA fulfillment fee. */
+  fulfillmentFee: number | null;
+  /** Whether the fulfillment fee came from a manual override rather than the estimator. */
+  fulfillmentOverridden: boolean;
+  /** Amazon category referral fee = referral % × sale price. */
+  referral: number | null;
+  /** Total Amazon take = fulfillment + referral. */
+  totalAmazonFee: number | null;
+  /** Estimated FBA size tier (null when an override is used without dims). */
+  sizeTier: SizeTier | null;
+  /** Weight the fulfillment fee is billed on (greater of actual vs. dimensional). */
+  billableWeightLb: number | null;
+  /** Notes/caveats from the FBA estimate (e.g. billed on dim weight, oversize). */
+  fbaNotes: string[];
   tariff: number | null;
   freight: number | null;
   landedCost: number | null;
@@ -88,7 +115,42 @@ export function computeItem(
     );
   }
   if (item.cost == null) issues.push("Missing cost");
-  if (item.fbaCost == null) issues.push("Missing FBA cost");
+
+  // --- Amazon fees: fulfillment (estimated or overridden) + referral --------
+  const hasDims = item.lengthIn != null && item.widthIn != null && item.heightIn != null;
+  const fbaNotes: string[] = [];
+  let fulfillmentFee: number | null = null;
+  let fulfillmentOverridden = false;
+  let sizeTier: SizeTier | null = null;
+  let billableWeightLb: number | null = null;
+
+  if (item.fbaFeeOverride != null) {
+    fulfillmentFee = item.fbaFeeOverride;
+    fulfillmentOverridden = true;
+  } else if (hasDims && item.weightLb != null) {
+    const est = estimateFbaFulfillmentFee({
+      lengthIn: item.lengthIn!,
+      widthIn: item.widthIn!,
+      heightIn: item.heightIn!,
+      weightLb: item.weightLb,
+      sellPrice: salePrice,
+    });
+    fulfillmentFee = est.fulfillmentFee;
+    sizeTier = est.sizeTier;
+    billableWeightLb = est.billableWeightLb;
+    fbaNotes.push(...est.notes);
+    if (fulfillmentFee == null) {
+      issues.push("Oversize — enter a fulfillment fee in the 'fba fee override' column");
+    }
+  } else {
+    issues.push("Missing dimensions/weight to estimate the FBA fulfillment fee");
+  }
+
+  const effectiveReferralPct = item.referralPct ?? settings.globalReferralPct;
+  const referral = salePrice == null ? null : referralFee(salePrice, effectiveReferralPct);
+
+  const totalAmazonFee =
+    fulfillmentFee == null || referral == null ? null : fulfillmentFee + referral;
 
   const cost = item.cost;
   const effectiveTariffPct = item.tariffPct ?? settings.globalTariffPct;
@@ -107,9 +169,9 @@ export function computeItem(
     cost == null || tariff == null || freight == null ? null : cost + tariff + freight;
 
   const profit =
-    salePrice == null || item.fbaCost == null || landedCost == null
+    salePrice == null || totalAmazonFee == null || landedCost == null
       ? null
-      : salePrice - item.fbaCost - landedCost;
+      : salePrice - totalAmazonFee - landedCost;
 
   const marginPct =
     profit == null || salePrice == null || salePrice === 0 ? null : (profit / salePrice) * 100;
@@ -121,6 +183,13 @@ export function computeItem(
   return {
     item,
     salePrice,
+    fulfillmentFee,
+    fulfillmentOverridden,
+    referral,
+    totalAmazonFee,
+    sizeTier,
+    billableWeightLb,
+    fbaNotes,
     tariff,
     freight,
     landedCost,

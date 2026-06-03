@@ -69,6 +69,10 @@ export default function App() {
           <p className="text-sm text-slate-500">
             Upload your items, see profitability per item, then estimate container freight.
           </p>
+          <p className="mt-0.5 text-xs text-slate-400">
+            FBA fees are estimated from dimensions, weight &amp; price using the 2026 US{" "}
+            <span className="font-medium">non-peak</span> rate card.
+          </p>
         </div>
         <button
           onClick={downloadTemplate}

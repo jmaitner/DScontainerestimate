@@ -38,6 +38,13 @@ export default function SettingsPanel({ settings, onChange }: Props) {
         </div>
 
         <NumberField
+          label="Global referral %"
+          value={settings.globalReferralPct}
+          onChange={(v) => set("globalReferralPct", v)}
+          suffix="%"
+          hint="Amazon category fee (Toys = 15%)"
+        />
+        <NumberField
           label="Global tariff %"
           value={settings.globalTariffPct}
           onChange={(v) => set("globalTariffPct", v)}
