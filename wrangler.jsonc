@@ -1,0 +1,12 @@
+{
+  // DS Calc is a static Vite/React SPA. This deploys the built ./dist folder as
+  // a Workers static-assets-only project (no server-side Worker code).
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "dspricingprofitabilitycalculator",
+  "compatibility_date": "2026-06-01",
+  "assets": {
+    "directory": "./dist",
+    // Serve index.html for unknown paths so client-side routing works.
+    "not_found_handling": "single-page-application"
+  }
+}
