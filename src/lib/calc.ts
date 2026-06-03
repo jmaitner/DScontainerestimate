@@ -229,20 +229,46 @@ export function computeItem(
 export interface Totals {
   rows: number;
   completeRows: number;
-  totalProfit: number;
+  /** Mean profit per single unit across complete rows. */
+  avgProfitPerUnit: number | null;
+  /**
+   * True total profit = Σ (profit/unit × quantity) over complete rows that have
+   * a quantity. Null when no complete row has a quantity (so we don't pretend).
+   */
+  totalProfitAllUnits: number | null;
+  /** Total units summed into totalProfitAllUnits. */
+  unitsCounted: number;
+  /** How many complete rows had a quantity (vs. completeRows total). */
+  rowsWithQty: number;
   avgMarginPct: number | null;
 }
 
 export function summarize(results: ItemResult[]): Totals {
   const complete = results.filter((r) => r.complete && r.profit != null);
-  const totalProfit = complete.reduce((s, r) => s + (r.profit ?? 0), 0);
+
+  const avgProfitPerUnit =
+    complete.length === 0
+      ? null
+      : complete.reduce((s, r) => s + (r.profit ?? 0), 0) / complete.length;
+
+  const withQty = complete.filter((r) => r.item.quantity != null && r.item.quantity > 0);
+  const unitsCounted = withQty.reduce((s, r) => s + (r.item.quantity as number), 0);
+  const totalProfitAllUnits =
+    withQty.length === 0
+      ? null
+      : withQty.reduce((s, r) => s + (r.profit ?? 0) * (r.item.quantity as number), 0);
+
   const margins = complete.map((r) => r.marginPct).filter((m): m is number => m != null);
   const avgMarginPct =
     margins.length === 0 ? null : margins.reduce((s, m) => s + m, 0) / margins.length;
+
   return {
     rows: results.length,
     completeRows: complete.length,
-    totalProfit,
+    avgProfitPerUnit,
+    totalProfitAllUnits,
+    unitsCounted,
+    rowsWithQty: withQty.length,
     avgMarginPct,
   };
 }

@@ -132,7 +132,15 @@ export default function App() {
           {/* Summary cards */}
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <SummaryCard label="Rows calculated" value={`${totals.completeRows}/${totals.rows}`} />
-            <SummaryCard label="Total profit" value={money(totals.totalProfit)} />
+            <SummaryCard
+              label="Avg profit / unit"
+              value={money(totals.avgProfitPerUnit)}
+              sub={
+                totals.totalProfitAllUnits != null
+                  ? `${money(totals.totalProfitAllUnits)} across ${totals.unitsCounted.toLocaleString()} units`
+                  : "add quantities for a total"
+              }
+            />
             <SummaryCard label="Avg margin" value={pct(totals.avgMarginPct)} />
             <SummaryCard
               label="Profit driver"
@@ -241,11 +249,12 @@ function UploadDropzone({
   );
 }
 
-function SummaryCard({ label, value }: { label: string; value: string }) {
+function SummaryCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="text-xs uppercase tracking-wide text-slate-400">{label}</div>
       <div className="mt-1 text-xl font-bold text-slate-900">{value}</div>
+      {sub && <div className="mt-0.5 text-[11px] text-slate-400">{sub}</div>}
     </div>
   );
 }
